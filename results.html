@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pentacube cube: solutions found</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#17191c);--card:light-dark(#fffdf9,#212428);--ink:light-dark(#1c1b19,#f1ece4);--dim:light-dark(#615c54,#a9a49b);--line:light-dark(#ddd6cb,#33373d);--wood:light-dark(#9a6420,#e5c393);--acc:light-dark(#137a6e,#3fb8a8);--old:light-dark(#b3452e,#e0846c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 14px}
+h3{font-size:19px;margin:22px 0 6px}
+p{max-width:70ch;margin:0 0 12px}
+.lead{font-size:19px;color:var(--dim)}
+.fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:26px 0 8px}
+.fig div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.fig b{display:block;font-size:clamp(26px,3.4vw,36px);line-height:1.1;color:var(--wood)}
+.fig span{font-size:15px;color:var(--dim)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0}
+svg{display:block;width:100%;height:auto;font:13px "Segoe UI",system-ui,sans-serif}
+.bars{display:grid;gap:10px;margin:12px 0 4px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:12px;align-items:center}
+.bar i{display:block;height:26px;border-radius:4px}
+.bar em{font-style:normal;font-weight:700}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr)}#sets .bar{grid-template-columns:8.6em minmax(0,1fr);gap:8px;font-size:14px}#sets{gap:6px}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:600}
+code,pre{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace}
+code{font-size:15px;background:light-dark(#eee8de,#2a2e33);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:light-dark(#fffdf9,#1a1c1f);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.45}
+.scroll{overflow-x:auto}
+.alt{background:light-dark(#efe9df,#1d2023)}
+nav{display:flex;gap:16px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+nav a{color:var(--acc);white-space:nowrap}
+a{color:var(--acc)}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.note{font-size:15px;color:var(--dim)}
+</style>
+</head>
+<body>
+<nav><a href="#result">Result</a><a href="#errors">Narrowing the error</a><a href="#checked">What was checked</a><a href="./">Open the 3D viewer</a></nav>
+
+<div class="band" id="result"><div class="wrap">
+<h1>The 25-piece cube has about 8.7 × 10²² solutions</h1>
+<p class="note">By Alisa Pho</p>
+<p class="lead">A rewrite of the 1992 cube solver written for this handmade puzzle, checked against the original program's own answer files. Counting every solution one by one is impossible, so the total comes from a statistical estimate whose error was narrowed to ±1.5%.</p>
+<div class="fig">
+<div><b>8.66 × 10²²</b><span>estimated solutions, counting every way the cube can be turned</span></div>
+<div><b>±1.5%</b><span>1 standard error after 60 minutes; 95% range 8.41 to 8.92 × 10²²</span></div>
+<div><b>3.6 × 10²¹</b><span>physically different solutions (divided by the 24 ways to turn a cube)</span></div>
+<div><b>14,580 of 14,580</b><span>saved solutions from the original answer files rebuilt and confirmed valid</span></div>
+</div>
+<p>Written out, that is about 87,000,000,000,000,000,000,000. Even at a billion solutions per second, listing them all would take about 2.7 million years, which fits the original code's comment that the search would end "about 4 billion years from now!!!"</p>
+</div></div>
+
+<div class="band alt" id="errors"><div class="wrap">
+<h2>The error narrowed from ±5.3% to ±1.5% over one hour</h2>
+<p>Each point is the running estimate at that minute, with its 95% range. The range shrinks as more independent runs come in; four times the running time halves it.</p>
+<div class="chart"><svg id="conv" viewBox="0 0 900 340" role="img" aria-label="Estimate with 95% range, 5 to 60 minutes"></svg></div>
+<h3>The new method is about 9× more precise in the same time</h3>
+<p>Both runs used 4 processor cores for 40 minutes. The first method followed one random path at a time and almost every path hit a dead end, so a few lucky paths decided the answer. The new method keeps 100,000 partial fills alive at once and drops dead ends as it goes.</p>
+<div class="bars" id="bars"></div>
+<p class="note">Error shown is 1 standard error after 40 minutes. </p>
+<h3>Which piece starts in the corner</h3>
+<p>The original program split its work into answer sets A to Y by which piece fills the first corner (there is no set F, because the plus-shaped piece 6 cannot sit in a corner). These are rougher than the total:</p>
+<div class="bars" id="sets"></div>
+</div></div>
+
+<div class="band" id="checked"><div class="wrap">
+<h2>The new program finds the same solutions in the same order as the original</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Piece file CUBPUZC.INP</td><td>Rotations per piece match the original's list for all 25 pieces; 21,930 possible placements in the cube</td></tr>
+<tr><td>Answer file CUBA22864.ANS (set A, #228,630,001 to #228,635,372)</td><td>All 5,372 solutions rebuilt and valid</td></tr>
+<tr><td>Answer file CUBB2858.ANS (set B, #28,570,001 to #28,579,208)</td><td>All 9,208 solutions rebuilt and valid</td></tr>
+<tr><td>Search order</td><td>Starting from each saved solution, the new program produced the next one exactly as the original did: 5,371 of 5,371 and 9,207 of 9,207</td></tr>
+<tr><td>Exact counts below a starting position</td><td>Same counts with two different search methods, for example 356 solutions below the first 12 pieces of solution #228,481,588</td></tr>
+</table>
+<h3>One of the new solutions found by the program</h3>
+<p>Laid out like cubdisp: piece numbers in placement order, their rotation numbers, then the five layers side by side.</p>
+<div class="scroll"><pre>  8 21 18 16 14 25  5  7 17  6 11 20 12 23  2 24 10 22 13  9 19 15  1  3  4
+  1 14  2 24  4  1  6 24 10  2 22 23 10 17 14  5  6  8  6 19  8  6 20  5  2
+
+  8  8 21 21 18 | 16  8 21 21 11 | 24 20 12 21 11 | 24 24 24 11 11 | 15 15 24 19  4
+ 16  8  8 18 18 | 16 20 12 18  7 | 16 20 12 12  7 | 16  9 12 19 11 | 15  9 19 19  4
+ 14 25  5  7  7 | 23 20  5 18  7 |  5  5  5 10 22 | 15 10 10 10 22 | 15  9 19 10  4
+ 14 25 25 25 17 | 23 20  2  2 17 | 23 23  2 22 17 |  1  1  2 22 22 |  1  9  3  3  4
+ 14 14 25  6 17 | 23 14  6  6  6 | 13 13  2  6 17 |  1 13 13  3  3 |  1  9 13  3  4</pre></div>
+</div></div>
+
+<div class="band alt" id="viewer"><div class="wrap">
+<h2>See it in 3D</h2>
+<p>Turn the cube, watch a solution assemble piece by piece, pull the pieces apart, and browse all 14,580 saved solutions or find new ones: <a href="./">open the 3D viewer</a>.</p>
+</div></div>
+
+<script>
+{
+const conv=[[5,8.6721,5.3],[10,8.2149,3.9],[15,8.4260,3.1],[20,8.5691,2.7],[25,8.5640,2.4],[30,8.6505,2.2],[35,8.6274,2.0],[40,8.6200,1.9],[45,8.6819,1.8],[50,8.7028,1.7],[55,8.6274,1.6],[60,8.6590,1.5]];
+const svg=document.getElementById('conv');
+const col=n=>getComputedStyle(document.body).getPropertyValue(n).trim();
+function draw(){
+  const W=900,H=340,l=64,r=20,t=18,b=44, y0=7.0, y1=10.0;
+  const X=m=>l+(m/60)*(W-l-r), Y=v=>t+(1-(v-y0)/(y1-y0))*(H-t-b);
+  let s='';
+  for(let v=7;v<=10;v+=0.5){s+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end" fill="currentColor" opacity=".7">${v.toFixed(1)}</text>`;}
+  for(let m=0;m<=60;m+=10){s+=`<text x="${X(m)}" y="${H-b+20}" text-anchor="middle" fill="currentColor" opacity=".7">${m} min</text>`;}
+  s+=`<text x="${l}" y="${t-4}" fill="currentColor" opacity=".7">× 10²² solutions</text>`;
+  const up=conv.map(([m,e,p])=>`${X(m)},${Y(e*(1+1.96*p/100))}`), lo=conv.map(([m,e,p])=>`${X(m)},${Y(e*(1-1.96*p/100))}`).reverse();
+  s+=`<polygon points="${up.concat(lo).join(' ')}" fill="var(--acc)" opacity=".18"/>`;
+  s+=`<polyline points="${conv.map(([m,e])=>`${X(m)},${Y(e)}`).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
+  conv.forEach(([m,e,p])=>{s+=`<line x1="${X(m)}" x2="${X(m)}" y1="${Y(e*(1+1.96*p/100))}" y2="${Y(e*(1-1.96*p/100))}" stroke="var(--acc)" stroke-width="2"/><circle cx="${X(m)}" cy="${Y(e)}" r="4.5" fill="var(--acc)"/>`;});
+  const [lm,le,lp]=conv[conv.length-1];
+  s+=`<text x="${X(lm)-8}" y="${Y(le*(1+1.96*lp/100))-10}" text-anchor="end" fill="currentColor" font-weight="700">60 min: 8.66 ± 1.5%</text>`;
+  s+=`<text x="${X(5)+8}" y="${Y(8.6721*(1+1.96*.053))-8}" fill="currentColor">5 min: ± 5.3%</text>`;
+  svg.innerHTML=s;
+}
+draw();
+const bars=[['Old method (one path at a time)',16.8,'var(--old)','6.95 × 10²², ± 16.8%'],['New method (population)',1.9,'var(--acc)','8.62 × 10²², ± 1.9%']];
+document.getElementById('bars').innerHTML=bars.map(([n,v,c,txt])=>`<div class="bar"><span>${n}</span><div><i style="width:${v/18*100}%;background:${c}"></i><em>${txt}</em></div></div>`).join('');
+const sets=[['A',1,3.464],['B',2,2.997],['C',3,1.186],['D',4,16.15],['E',5,4.913],['G',7,2.079],['H',8,1.470],['I',9,6.305],['J',10,3.693],['K',11,3.500],['L',12,2.110],['M',13,2.554],['N',14,3.402],['O',15,4.021],['P',16,6.026],['Q',17,4.479],['R',18,1.057],['S',19,1.445],['T',20,3.094],['U',21,4.149],['V',22,2.668],['W',23,1.883],['X',24,2.505],['Y',25,1.496]];
+document.getElementById('sets').innerHTML=sets.map(([l,p,v])=>`<div class="bar"><span>Set ${l} (piece ${p})</span><div><i style="width:${v/16.15*100}%;background:${l==='D'?'var(--wood)':'var(--acc)'};height:14px"></i><em>${v.toFixed(1)} × 10²¹</em></div></div>`).join('');
+}
+</script>
+</body>
+</html>
