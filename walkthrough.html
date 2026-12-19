@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the cube solver works</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#17191c);--card:light-dark(#fffdf9,#212428);--ink:light-dark(#1c1b19,#f1ece4);--dim:light-dark(#615c54,#a9a49b);--line:light-dark(#ddd6cb,#33373d);--wood:light-dark(#9a6420,#e5c393);--acc:light-dark(#137a6e,#3fb8a8);--old:light-dark(#b3452e,#e0846c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 14px}
+h3{font-size:19px;margin:22px 0 6px}
+p{max-width:70ch;margin:0 0 12px}
+.lead{font-size:19px;color:var(--dim)}
+.fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:26px 0 8px}
+.fig div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.fig b{display:block;font-size:clamp(26px,3.4vw,36px);line-height:1.1;color:var(--wood)}
+.fig span{font-size:15px;color:var(--dim)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0}
+svg{display:block;width:100%;height:auto;font:13px "Segoe UI",system-ui,sans-serif}
+.bars{display:grid;gap:10px;margin:12px 0 4px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:12px;align-items:center}
+.bar i{display:block;height:26px;border-radius:4px}
+.bar em{font-style:normal;font-weight:700}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr)}#sets .bar{grid-template-columns:8.6em minmax(0,1fr);gap:8px;font-size:14px}#sets{gap:6px}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:600}
+code,pre{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace}
+code{font-size:15px;background:light-dark(#eee8de,#2a2e33);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:light-dark(#fffdf9,#1a1c1f);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.45}
+.scroll{overflow-x:auto}
+.alt{background:light-dark(#efe9df,#1d2023)}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+nav a{color:var(--acc);white-space:nowrap;flex-shrink:0}
+a{color:var(--acc)}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.note{font-size:15px;color:var(--dim)}
+.step{display:inline-block;font-size:14px;font-weight:700;color:var(--wood);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:14px 0}
+.cmp div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.cmp b{display:block;margin-bottom:4px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;padding-right:18px}
+tr.hl td{font-weight:700}
+</style>
+</head>
+<body>
+
+<nav><a href="#big">The big picture</a><a href="#search">Finding solutions</a><a href="#random">Random starts</a><a href="#estimate">The estimate</a><a href="#viewer">The 3D viewer</a><a href="results.html">Results</a><a href="./">3D viewer</a></nav>
+
+<div class="band"><div class="wrap">
+<h1>How the cube solver works</h1>
+<p class="note">By Alisa Pho, built with the help of Claude, an AI assistant</p>
+<p class="lead">A walk through the new program, written to be read alongside the code. It follows the original 1992 program closely, so most of it will look familiar. The main new parts are the way the cube is stored, the "random starts" that find new solutions, and the method for estimating how many solutions there are.</p>
+<p>The code excerpts below are copied exactly from <code>cubesolver.c</code>. You don't need to read them to follow the explanations; they are there so you can see where each idea lives.</p>
+</div></div>
+
+<div class="band alt" id="big"><div class="wrap">
+<h2>The big picture</h2>
+<p>There are three pieces of software, and they share the same rules for how pieces fit:</p>
+<table>
+<tr><th>Part</th><th>Language</th><th>What it does</th></tr>
+<tr><td><code>cubesolver.c</code></td><td>C, about 440 lines</td><td>The solver. Finds solutions, counts them exactly below a starting position, checks the original answer files, and estimates the total.</td></tr>
+<tr><td>The 3D viewer</td><td>JavaScript in a web page</td><td>Draws a solution in 3D, plays the assembly, and finds new solutions in the browser using the same rules as the solver.</td></tr>
+<tr><td>The two reports</td><td>Web pages</td><td>The results page and this walkthrough.</td></tr>
+</table>
+<h3>How it was built</h3>
+<p>The work went in this order, and each step was checked before moving on:</p>
+<ol>
+<li><b>Read the original files.</b> The rotation table <code>CUBPUZC.INP</code>, the answer files <code>CUBA22864.ANS</code> and <code>CUBB2858.ANS</code>, and the source of <code>cub.cpp</code> and <code>cubdisp.cpp</code>.</li>
+<li><b>Decode the answer files.</b> All 14,580 saved solutions were rebuilt into full cubes and checked: every one is a valid packing.</li>
+<li><b>Rebuild the search.</b> A new search that fills cells and tries pieces in exactly the same order as the original. Proof that it matches: starting from each saved solution, it found the next saved solution, every time (5,371 of 5,371 and 9,207 of 9,207).</li>
+<li><b>Make it fast.</b> Store the cube as one number, work out all piece placements in advance, and use every processor core.</li>
+<li><b>Estimate the total</b> with a statistical method, since listing every solution is impossible.</li>
+<li><b>Build the viewer</b> on top of the same piece data.</li>
+</ol>
+</div></div>
+
+<div class="band" id="search"><div class="wrap">
+<h2>Finding solutions</h2>
+
+<span class="step">Step 1</span>
+<h3 style="margin-top:0">Reading the pieces</h3>
+<p>The program reads <code>CUBPUZC.INP</code> just as the original does: for each of the 25 pieces, the number of distinct rotations, then for each rotation the x, y, z offsets of 4 cubes from the piece's first cube. The rotation counts come out as 24, 24, 12, 3, 12, 3, … for 25 pieces, matching the original's list.</p>
+<div class="scroll"><pre>static int load_inp(const char *fn) {
+    FILE *f = fopen(fn, &quot;r&quot;);
+    if (!f) { fprintf(stderr, &quot;cannot open %s\n&quot;, fn); return 0; }
+    for (int p = 0; p &lt; NPC; p++) {
+        int n, num;
+        if (fscanf(f, &quot;%d %d&quot;, &amp;n, &amp;num) != 2) { fprintf(stderr, &quot;bad %s at piece %d\n&quot;, fn, p + 1); return 0; }
+        nrot[p] = n;
+        for (int r = 0; r &lt; n; r++)
+            for (int k = 0; k &lt; 4; k++)
+                if (fscanf(f, &quot;%d %d %d&quot;, &amp;off[p][r][k][0], &amp;off[p][r][k][1], &amp;off[p][r][k][2]) != 3) return 0;
+    }
+    fclose(f);
+    return 1;
+}</pre></div>
+
+<span class="step">Step 2</span>
+<h3 style="margin-top:0">The whole cube in one number</h3>
+<p>The original keeps the cube in an array, <code>square[z][y][x]</code>, with a border of padding so that a piece hanging over the edge is easy to spot. The new program numbers the 125 cells from 0 to 124:</p>
+<p style="text-align:center"><code>cell = z × 25 + y × 5 + x</code></p>
+<p>and stores the whole cube as a single 128-bit number, one bit per cell: 1 means filled, 0 means empty. Checking whether a piece fits becomes one operation ("do the piece's bits overlap the cube's bits?") instead of checking 5 cells one at a time. Placing a piece is one operation too.</p>
+<div class="cmp">
+<div><b>Original</b>For each of the 5 cubes in the piece: look up the cell in <code>square</code>, check it's empty and inside the cube. Then write the piece number into 5 cells.</div>
+<div><b>New</b><code>if (piece &amp; cube) → doesn't fit</code><br><code>cube = cube | piece</code> → placed</div>
+</div>
+
+<span class="step">Step 3</span>
+<h3 style="margin-top:0">Working out every placement in advance</h3>
+<p>Before searching, the program goes through every cell, every piece and every rotation, and keeps each placement that lies inside the cube. That gives <b>21,930 possible placements</b>, each stored as its own 128-bit pattern. During the search the program never computes a piece position again; it just looks them up.</p>
+<p>Each placement is filed under the cell it fills first in the fill order (x fastest, then y, then z), and in the original's order of pieces 1–25 and rotations. That's what makes the new search try things in exactly the same order as the original.</p>
+<div class="scroll"><pre>    for (int c = 0; c &lt; NCELL; c++) {
+        int x = c % 5, y = c / 5 % 5, z = c / 25;
+        for (int p = 0; p &lt; NPC; p++)
+            for (int r = 0; r &lt; nrot[p]; r++) {
+                u128 m = (u128)1 &lt;&lt; c; int ok = 1;
+                for (int k = 0; k &lt; 4; k++) {
+                    int a = x + off[p][r][k][0], b = y + off[p][r][k][1], d = z + off[p][r][k][2];
+                    if (a &lt; 0 || a &gt; 4 || b &lt; 0 || b &gt; 4 || d &lt; 0 || d &gt; 4) { ok = 0; break; }
+                    int j = d * 25 + b * 5 + a;
+                    if (j &lt;= c) { ok = 0; break; }   /* anchor must be the lowest cell */
+                    m |= (u128)1 &lt;&lt; j;
+                }
+                if (ok) { tmp[c][nplist[c]].mask = m; tmp[c][nplist[c]].pc = p; tmp[c][nplist[c]].rot = r; nplist[c]++; }
+            }</pre></div>
+
+<span class="step">Step 4</span>
+<h3 style="margin-top:0">The search itself</h3>
+<p>This is the same idea as the original, written as a function that calls itself:</p>
+<ol>
+<li>If all 25 pieces are used, that's a solution: count it.</li>
+<li>Otherwise find the first empty cell.</li>
+<li>Try each placement filed under that cell, in order. Skip it if the piece is already used or it overlaps something.</li>
+<li>Skip it if it leaves a dead pocket (step 5).</li>
+<li>Otherwise place it and repeat from 1. When that comes back, the piece is automatically "removed" and the next one is tried. That's the backtracking.</li>
+</ol>
+<div class="scroll"><pre>static uint64_t count_from(u128 occ, uint32_t used) {
+    if (used == FULL) return 1;
+    int c = lowest(~occ &amp; ALL);
+    uint64_t n = 0;
+    const Place *L = plist[c];
+    for (int i = 0, e = nplist[c]; i &lt; e; i++) {
+        if (used &gt;&gt; L[i].pc &amp; 1) continue;
+        if (L[i].mask &amp; occ) continue;
+        u128 o2 = occ | L[i].mask;
+        if (!pockets_ok(o2, L[i].mask)) continue;
+        n += count_from(o2, used | 1u &lt;&lt; L[i].pc);
+    }
+    return n;
+}</pre></div>
+<p>Which pieces are used is also kept as bits in one number (<code>used</code>), one bit per piece.</p>
+
+<span class="step">Step 5</span>
+<h3 style="margin-top:0">Dead pockets</h3>
+<p>The original's best trick is kept: after placing a piece, look at each empty pocket the piece touches. If a pocket's size isn't a multiple of 5, no set of pentacubes can ever fill it, so give up on this placement straight away.</p>
+<p>The new version finds a pocket by "growing" a region one step at a time in all six directions (left, right, front, back, up, down) until it stops growing, then counts its cells. Because the cube is one number, each growing step is a handful of bit shifts that grows the region in every direction at once, rather than walking cell by cell.</p>
+<div class="scroll"><pre>static inline u128 grow(u128 r) {
+    return r | ((r &amp; notX4) &lt;&lt; 1) | ((r &amp; notX0) &gt;&gt; 1) | ((r &amp; notY4) &lt;&lt; 5) | ((r &amp; notY0) &gt;&gt; 5)
+             | ((r &lt;&lt; 25) &amp; ALL) | (r &gt;&gt; 25);
+}
+/* After placing m: every empty pocket touching the new piece must hold a multiple of 5 cells. */
+static inline int pockets_ok(u128 occ, u128 m) {
+    u128 empty = ALL &amp; ~occ;
+    u128 seeds = grow(m) &amp; empty;
+    while (seeds) {
+        u128 r = (u128)1 &lt;&lt; lowest(seeds), prev;
+        do { prev = r; r = grow(r) &amp; empty; } while (r != prev);
+        if (popc(r) % 5) return 0;
+        seeds &amp;= ~r;
+    }
+    return 1;
+}</pre></div>
+</div></div>
+
+<div class="band alt" id="random"><div class="wrap">
+<h2>Random starts</h2>
+<p>Searching in the original's fixed order always starts in the same corner of the huge space of solutions: piece 1 first, rotation 1 first, and so on. That's why the solution numbers in set A climb steadily, and why getting to "somewhere else" takes years.</p>
+<p>"Find a new solution" (in the viewer) and <code>cubesolver find</code> do the same search with two changes:</p>
+<ol>
+<li><b>Shuffled order.</b> At each empty cell, the pieces that fit are tried in a random order instead of 1–25.</li>
+<li><b>Restart if stuck.</b> If no solution turns up within 10,000 tries, give up and start again from an empty cube with a new shuffle.</li>
+</ol>
+<p>Why the restart helps: an unlucky early choice can leave a cube that is fillable "almost" everywhere, and the search can spend a very long time exploring it. Starting over is usually quicker than digging out. With the restart, a new solution typically takes well under a second.</p>
+<div class="scroll"><pre>static int rand_dfs(u128 occ, uint32_t used, int d, int (*seq)[2], long *nodes, long budget, uint64_t *rs) {
+    if (d == NPC) return 1;
+    if (++*nodes &gt; budget) return 0;
+    int c = lowest(~occ &amp; ALL), idx[600], k = 0;
+    for (int i = 0; i &lt; nplist[c]; i++) {
+        const Place *P = &amp;plist[c][i];
+        if ((used &gt;&gt; P-&gt;pc &amp; 1) || (P-&gt;mask &amp; occ) || !pockets_ok(occ | P-&gt;mask, P-&gt;mask)) continue;
+        idx[k++] = i;
+    }
+    for (int i = k - 1; i &gt; 0; i--) { int j = (int)(rng(rs) % (uint64_t)(i + 1)), t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+    for (int i = 0; i &lt; k &amp;&amp; *nodes &lt;= budget; i++) {
+        const Place *P = &amp;plist[c][idx[i]];
+        seq[d][0] = P-&gt;pc; seq[d][1] = P-&gt;rot;
+        if (rand_dfs(occ | P-&gt;mask, used | 1u &lt;&lt; P-&gt;pc, d + 1, seq, nodes, budget, rs)) return 1;
+    }
+    return 0;
+}</pre></div>
+<p>Every solution found this way is just as valid as one from the original program; it's simply from a different part of the list.</p>
+</div></div>
+
+<div class="band" id="estimate"><div class="wrap">
+<h2>The estimate, without heavy math</h2>
+<p>Counting every solution one by one is impossible: at a billion a second it would take millions of years. So the total comes from sampling.</p>
+
+<h3>The first idea, and why it failed</h3>
+<p>The classic method (Donald Knuth, 1975) builds one cube at random: at each step, count how many pieces fit the next cell, pick one at random, and multiply a running total by that count. If the cube gets completed, the product is an estimate of the total number of solutions. Average many of these.</p>
+<p>That method is fair on average, but here it failed in practice: <b>99.6% of the random cubes hit a dead end</b> and scored zero, and once in a while a lucky one scored enormously. In one test a single path supplied 40% of the whole answer. After 40 minutes the error was still ±16.8%.</p>
+
+<h3>The method that worked: a crowd of half-built cubes</h3>
+<p>Instead of one cube at a time, keep a crowd of 100,000 half-built cubes and move them forward together:</p>
+<ol>
+<li>Start with one empty cube.</li>
+<li>At each step, give every cube in the crowd every piece that fits its next empty cell. Cubes with nothing that fits drop out on their own.</li>
+<li>If that makes more than 100,000 cubes, pick 100,000 of them at random, and multiply a running <b>weight</b> by how many there were ÷ 100,000. The weight says how many real cubes each kept one stands for.</li>
+<li>After the 25th piece: <b>weight × number of completed cubes</b> is an estimate of the total.</li>
+</ol>
+<p>Here's a real run, step by step:</p>
+<div class="scroll"><table>
+<tr><th class="n">Step</th><th class="n">Crowd</th><th class="n">Pieces that fit</th><th>What happens</th><th class="n">Weight</th></tr>
+<tr><td class="n">1</td><td class="n">1</td><td class="n">213</td><td>keep all</td><td class="n">1</td></tr>
+<tr><td class="n">2</td><td class="n">213</td><td class="n">40,164</td><td>keep all</td><td class="n">1</td></tr>
+<tr><td class="n">3</td><td class="n">40,164</td><td class="n">5,046,842</td><td>keep 100,000, × 50.47</td><td class="n">50.5</td></tr>
+<tr><td class="n">4</td><td class="n">100,000</td><td class="n">9,236,106</td><td>keep 100,000, × 92.36</td><td class="n">4,661</td></tr>
+<tr><td class="n">5</td><td class="n">100,000</td><td class="n">8,666,301</td><td>× 86.66</td><td class="n">4.0 × 10⁵</td></tr>
+<tr><td class="n">…</td><td></td><td></td><td></td><td></td></tr>
+<tr><td class="n">10</td><td class="n">100,000</td><td class="n">1,358,128</td><td>× 13.58</td><td class="n">2.7 × 10¹³</td></tr>
+<tr><td class="n">15</td><td class="n">100,000</td><td class="n">833,607</td><td>× 8.34</td><td class="n">9.5 × 10¹⁸</td></tr>
+<tr><td class="n">20</td><td class="n">100,000</td><td class="n">146,204</td><td>× 1.46</td><td class="n">3.0 × 10²²</td></tr>
+<tr><td class="n">21</td><td class="n">100,000</td><td class="n">63,669</td><td>keep all (the crowd starts shrinking)</td><td class="n">3.0 × 10²²</td></tr>
+<tr><td class="n">22</td><td class="n">63,669</td><td class="n">18,109</td><td>keep all</td><td class="n">3.0 × 10²²</td></tr>
+<tr><td class="n">23</td><td class="n">18,109</td><td class="n">2,051</td><td>keep all</td><td class="n">3.0 × 10²²</td></tr>
+<tr><td class="n">24</td><td class="n">2,051</td><td class="n">119</td><td>keep all</td><td class="n">3.0 × 10²²</td></tr>
+<tr class="hl"><td class="n">25</td><td class="n">119</td><td class="n">2 complete cubes</td><td>2 × weight</td><td class="n">5.9 × 10²²</td></tr>
+</table></div>
+<p>So this one run says "about 5.9 × 10²²". Each run takes about 5 seconds on one processor core. Each run on its own is rough, but runs are independent, so they can be averaged. Over one hour, four cores did <b>2,414 runs</b>, and their average is <b>8.66 × 10²²</b>.</p>
+<div class="scroll"><pre>static double pop_run(int P, uint64_t *rs, St *cur, St *nxt, St *kids, double *perset) {
+    int n = 1; cur[0].occ = 0; cur[0].used = 0; cur[0].corner = -1;
+    double w = 1;
+    for (int d = 0; d &lt; NPC; d++) {
+        long M = 0;
+        for (int i = 0; i &lt; n; i++) {
+            u128 occ = cur[i].occ; uint32_t used = cur[i].used;
+            int c = lowest(~occ &amp; ALL); const Place *L = plist[c];
+            for (int j = 0; j &lt; nplist[c]; j++) {
+                if ((used &gt;&gt; L[j].pc &amp; 1) || (L[j].mask &amp; occ)) continue;
+                u128 o2 = occ | L[j].mask;
+                if (!pockets_ok(o2, L[j].mask)) continue;
+                if (d == NPC - 1) { perset[cur[i].corner] += w; M++; continue; }
+                kids[M].occ = o2; kids[M].used = used | 1u &lt;&lt; L[j].pc;
+                kids[M].corner = d == 0 ? L[j].pc : cur[i].corner; M++;
+            }
+        }
+        if (d == NPC - 1) return w * M;
+        if (M == 0) return 0;
+        if (M &lt;= P) { memcpy(nxt, kids, sizeof(St) * M); n = (int)M; }
+        else {
+            for (int i = 0; i &lt; P; i++) { long j = i + (long)(rng(rs) % (uint64_t)(M - i)); St t = kids[i]; kids[i] = kids[j]; kids[j] = t; nxt[i] = kids[i]; }
+            w *= (double)M / P; n = P;
+        }
+        St *t = cur; cur = nxt; nxt = t;
+    }
+    return 0;
+}</pre></div>
+
+<h3>Where the ±1.5% comes from</h3>
+<p>The runs scatter around the true value. How much they scatter can be measured from the runs themselves, and the uncertainty of the average shrinks with the square root of the number of runs: four times as many runs halves the error. That's the narrowing in the chart on the results page, from ±5.3% after 5 minutes to ±1.5% after 60. The "95% range" (8.41 to 8.92 × 10²²) is the average plus or minus about two of those errors.</p>
+
+<h3>Why divide by 24</h3>
+<p>Any solution can be turned 24 ways (6 faces down × 4 turns), and the search counts each turned copy as a different solution, because a different piece ends up in the starting corner. That's also why the original's work splits into sets A–Y. Dividing by 24 gives about <b>3.6 × 10²¹ physically different solutions</b>.</p>
+
+<h3>Using every core</h3>
+<p>Each processor core runs its own independent estimates (or its own share of an exact count) at the same time. That's done with OpenMP, a standard add-on for C: the lines starting <code>#pragma omp</code> are the instructions that split the work.</p>
+</div></div>
+
+<div class="band alt" id="viewer"><div class="wrap">
+<h2>The 3D viewer</h2>
+<p>The viewer is a web page. It uses three.js, a free library for 3D graphics in the browser, and has its own copy of the rotation table and the 14,580 saved solutions.</p>
+<ul>
+<li><b>Drawing a solution.</b> It replays the solution's list of (piece, rotation) pairs exactly like <code>cubdisp</code>: find the first empty cell, put that piece and rotation there, repeat. Each piece becomes 5 small boxes in its colour. The colours are spread around the colour wheel so that neighbouring piece numbers look different.</li>
+<li><b>Build step by step</b> shows only the first N pieces in placement order. That's the bottom layer first, because the fill order goes up through z last.</li>
+<li><b>Pull apart</b> moves every piece away from the centre of the cube, in the direction of its own centre.</li>
+<li><b>Find a new solution</b> runs the same random-start search as above, written in JavaScript, in short slices so that the page doesn't freeze.</li>
+</ul>
+<h3>The mirror</h3>
+<p>The piece file gives each piece as x, y, z offsets, but nothing in the file says which way each axis points in the real world. The viewer reads x as left-to-right, z as bottom-to-top, and y as running away from you. If any one of those axes actually runs the other way on the real cube (for example, y coming toward you, the way rows run down a printed page), every piece comes out as its mirror image. The file alone can't tell the two apart, the first guess was the wrong way round, and that's what the Mirror button was for.</p>
+<p>Now that the real cube has settled it, the viewer shows the pieces the same way round as the physical cube by default, and Mirror shows the mirror image. The counts aren't affected: every solution has a mirror-image twin, so both versions of the puzzle have exactly the same number of solutions.</p>
+</div></div>
+
+<div class="band"><div class="wrap">
+<h2>Ideas for what could come next</h2>
+<ul>
+<li><b>Skip the 24 turned copies</b> during the search, for an exact search about 24× smaller.</li>
+<li><b>Fill the hardest cell first</b> instead of the lowest one. It finds the same solutions in a different order and can be much faster for exact counts.</li>
+<li><b>Run the estimate longer</b> to narrow the error further: 4 hours would give about ±0.75%.</li>
+</ul>
+<p><a href="results.html">See the results</a> · <a href="./">Open the 3D viewer</a></p>
+</div></div>
+
+</body>
+</html>
