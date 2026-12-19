@@ -106,7 +106,7 @@ pre{margin:0;font:13px/1.45 "IBM Plex Mono",ui-monospace,monospace;background:#1
         <button id="mirror" aria-pressed="false">Mirror</button>
         <button id="reset">Reset view</button>
       </div>
-      <p class="note">If the 3D pieces look like mirror images of the wooden ones, press Mirror.</p>
+      <p class="note">Shown the same way round as the physical pieces. Mirror shows their mirror image.</p>
     </section>
     <section>
       <h2>Pieces (click to show or hide)</h2>
@@ -15908,7 +15908,7 @@ function rebuild() {
 }
 
 function update() {
-  root.scale.set(S.mirror ? -1 : 1, 1, 1);
+  root.scale.set(S.mirror ? 1 : -1, 1, 1);  // default matches the physical wooden pieces
   const e = S.expl / 100 * 1.6;
   meshes.forEach(m => {
     const {pc, k, dir} = m.userData;
