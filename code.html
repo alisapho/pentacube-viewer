@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The cube solver code</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#17191c);--card:light-dark(#fffdf9,#212428);--ink:light-dark(#1c1b19,#f1ece4);--dim:light-dark(#615c54,#a9a49b);--line:light-dark(#ddd6cb,#33373d);--wood:light-dark(#9a6420,#e5c393);--acc:light-dark(#137a6e,#3fb8a8);--old:light-dark(#b3452e,#e0846c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 14px}
+h3{font-size:19px;margin:22px 0 6px}
+p{max-width:70ch;margin:0 0 12px}
+.lead{font-size:19px;color:var(--dim)}
+.fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:26px 0 8px}
+.fig div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.fig b{display:block;font-size:clamp(26px,3.4vw,36px);line-height:1.1;color:var(--wood)}
+.fig span{font-size:15px;color:var(--dim)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0}
+svg{display:block;width:100%;height:auto;font:13px "Segoe UI",system-ui,sans-serif}
+.bars{display:grid;gap:10px;margin:12px 0 4px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:12px;align-items:center}
+.bar i{display:block;height:26px;border-radius:4px}
+.bar em{font-style:normal;font-weight:700}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr)}#sets .bar{grid-template-columns:8.6em minmax(0,1fr);gap:8px;font-size:14px}#sets{gap:6px}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:600}
+code,pre{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace}
+code{font-size:15px;background:light-dark(#eee8de,#2a2e33);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:light-dark(#fffdf9,#1a1c1f);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.45}
+.scroll{overflow-x:auto}
+.alt{background:light-dark(#efe9df,#1d2023)}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+nav a{color:var(--acc);white-space:nowrap;flex-shrink:0}
+a{color:var(--acc)}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.note{font-size:15px;color:var(--dim)}
+td:first-child code{white-space:nowrap;overflow-wrap:normal}
+.dl{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:8px;background:var(--acc);color:light-dark(#fff,#0f1a18);font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+
+<nav><a href="#get">Download</a><a href="#run">How to run it</a><a href="#code">The code</a><a href="walkthrough.html">How it works</a><a href="results.html">Results</a><a href="./">3D viewer</a></nav>
+
+<div class="band" id="get"><div class="wrap">
+<h1>The cube solver code</h1>
+<p class="note">By Alisa Pho, built with the help of Claude, an AI assistant</p>
+<p class="lead">The complete program: about 440 lines of C that read the original <code>CUBPUZC.INP</code> piece file, find solutions in the same order as the 1992 program, count them, and estimate the total.</p>
+<p><a class="dl" href="code/cube-solver-code.zip" download>Download the program (zip, 0.9 MB)</a></p>
+<p>The zip holds:</p>
+<table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td><code>cubesolver.c</code></td><td>The source code, the same as shown below</td></tr>
+<tr><td><code>cubesolver.exe</code></td><td>The program built for 64-bit Windows</td></tr>
+<tr><td><code>CUBPUZC.INP</code></td><td>The original piece and rotation file; the program needs it in the same folder</td></tr>
+<tr><td><code>README.md</code></td><td>Build instructions and the list of commands</td></tr>
+</table>
+<p class="note">Or open single files: <a href="code/cubesolver.c">cubesolver.c</a> · <a href="code/README.md">README.md</a></p>
+<p>For a plain-language explanation of what each part does, see <a href="walkthrough.html">How the cube solver works</a>.</p>
+</div></div>
+
+<div class="band alt" id="run"><div class="wrap">
+<h2>How to run it</h2>
+<h3>On Windows</h3>
+<p>Unzip the download, open the folder, click the address bar, type <code>cmd</code> and press Enter. A Command Prompt opens in that folder. Then type a command, for example:</p>
+<pre>cubesolver.exe verify
+cubesolver.exe find 3
+cubesolver.exe estimate 10</pre>
+<p class="note">cubesolver.exe hasn't been tested on a Windows computer yet. If it won't start, build it from cubesolver.c with a C compiler. Windows may warn about an unknown program the first time; choose More info, then Run anyway.</p>
+<h3>On a Mac or Linux</h3>
+<pre>gcc -O3 -march=native -fopenmp -o cubesolver cubesolver.c -lm
+./cubesolver verify</pre>
+<p class="note">On a Mac, first run <code>xcode-select --install</code>. Apple's compiler has no OpenMP, so either install gcc with Homebrew or leave out <code>-fopenmp</code> to use one core.</p>
+<h3>Commands</h3>
+<div class="scroll"><table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>verify</code></td><td>Checks the piece file and counts the possible placements (21,930)</td></tr>
+<tr><td><code>find 5</code></td><td>Prints 5 new random solutions, laid out like cubdisp</td></tr>
+<tr><td><code>estimate 60</code></td><td>Estimates the total for 60 minutes on every processor core, with progress every 5 minutes</td></tr>
+<tr><td><code>count "1:1,2:1,3:1,5:2,4:3,6:3,7:12,9:3,17:10,16:23,20:22,13:5"</code></td><td>Exact count of every solution that starts with those pieces (piece:rotation). Fewer pieces given means far longer</td></tr>
+<tr><td><code>decode CUBA22864.ANS 228630001 3</code></td><td>Reads an original answer file, checks every solution, prints 3</td></tr>
+<tr><td><code>next CUBA22864.ANS 228630001</code></td><td>Shows the search order matches the original program (takes a few minutes)</td></tr>
+<tr><td><code>count-rst CUBA.RST 13</code></td><td>Exact count of solutions sharing the first 13 pieces of the original program's saved position</td></tr>
+</table></div>
+<p class="note">The last three need the original .ANS or .RST files in the same folder; they aren't in the download.</p>
+</div></div>
+
+<div class="band" id="code"><div class="wrap">
+<h2>The code</h2>
+<p><button id="copy">Copy code</button> <span class="note" id="copied"></span></p>
+<pre id="src">/*
+ * cubesolver.c - modern solver for a handmade 25-piece 5x5x5 pentacube puzzle.
+ *
+ * Compatible with the original 1992 program (cub.cpp):
+ *   - reads the same CUBPUZC.INP rotation table
+ *   - fills cells in the same order (x fastest, then y, then z) and tries
+ *     pieces 1..25 and rotations in the same order, so it finds solutions
+ *     in exactly the same sequence and with the same piece/rotation numbers
+ *   - reads the original .ANS answer files and .RST restart files
+ *
+ * Speedups over the original: the whole cube is one 128-bit bitmask, all
+ * piece placements are precomputed, dead-pocket pruning is done with
+ * bit-parallel flood fill, and work is spread over all CPU cores.
+ *
+ * Build:   gcc -O3 -march=native -fopenmp -o cubesolver cubesolver.c -lm
+ *
+ * Usage:
+ *   cubesolver verify                      check CUBPUZC.INP and the piece set
+ *   cubesolver decode FILE.ANS FIRSTNUM [N] decode an answer file, check every solution, show N
+ *   cubesolver find N [SEED]               print N random solutions (different every run)
+ *   cubesolver count PREFIX                exact count of all solutions starting with PREFIX
+ *   cubesolver count-rst FILE.RST K        exact count of solutions sharing the first K pieces
+ *                                          of the original program&#x27;s current position
+ *   cubesolver next FILE.ANS FIRSTNUM      re-derive each solution in the file from the one
+ *                                          before it (proves identical search order)
+ *   cubesolver estimate MINUTES [POP]      statistical estimate of the total, with error bars
+ *                                          (POP = population size per run, default 100000)
+ *
+ * PREFIX is a comma list of piece:rotation (1-based, as cub/cubdisp display them),
+ * e.g. &quot;1:1,2:1,3:1,5:2,4:3&quot;.
+ */
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;stdint.h&gt;
+#include &lt;math.h&gt;
+#include &lt;time.h&gt;
+#ifdef _OPENMP
+#include &lt;omp.h&gt;
+#endif
+
+typedef unsigned __int128 u128;
+#define NPC 25
+#define NCELL 125
+#define FULL ((1u &lt;&lt; NPC) - 1)
+
+static int nrot[NPC];
+static int off[NPC][24][4][3];          /* CUBPUZC.INP offsets (x,y,z) */
+
+typedef struct { u128 mask; int8_t pc, rot; } Place;
+static Place *plist[NCELL];             /* placements anchored at each cell, in original order */
+static int nplist[NCELL];
+
+static u128 ALL, notX4, notX0, notY4, notY0;
+
+/* ------------------------------------------------------------------ setup */
+
+static int load_inp(const char *fn) {
+    FILE *f = fopen(fn, &quot;r&quot;);
+    if (!f) { fprintf(stderr, &quot;cannot open %s\n&quot;, fn); return 0; }
+    for (int p = 0; p &lt; NPC; p++) {
+        int n, num;
+        if (fscanf(f, &quot;%d %d&quot;, &amp;n, &amp;num) != 2) { fprintf(stderr, &quot;bad %s at piece %d\n&quot;, fn, p + 1); return 0; }
+        nrot[p] = n;
+        for (int r = 0; r &lt; n; r++)
+            for (int k = 0; k &lt; 4; k++)
+                if (fscanf(f, &quot;%d %d %d&quot;, &amp;off[p][r][k][0], &amp;off[p][r][k][1], &amp;off[p][r][k][2]) != 3) return 0;
+    }
+    fclose(f);
+    return 1;
+}
+
+static void build(void) {
+    for (int i = 0; i &lt; NCELL; i++) {
+        int x = i % 5, y = i / 5 % 5;
+        u128 b = (u128)1 &lt;&lt; i;
+        ALL |= b;
+        if (x != 4) notX4 |= b;
+        if (x != 0) notX0 |= b;
+        if (y != 4) notY4 |= b;
+        if (y != 0) notY0 |= b;
+    }
+    static Place tmp[NCELL][4000];
+    for (int c = 0; c &lt; NCELL; c++) {
+        int x = c % 5, y = c / 5 % 5, z = c / 25;
+        for (int p = 0; p &lt; NPC; p++)
+            for (int r = 0; r &lt; nrot[p]; r++) {
+                u128 m = (u128)1 &lt;&lt; c; int ok = 1;
+                for (int k = 0; k &lt; 4; k++) {
+                    int a = x + off[p][r][k][0], b = y + off[p][r][k][1], d = z + off[p][r][k][2];
+                    if (a &lt; 0 || a &gt; 4 || b &lt; 0 || b &gt; 4 || d &lt; 0 || d &gt; 4) { ok = 0; break; }
+                    int j = d * 25 + b * 5 + a;
+                    if (j &lt;= c) { ok = 0; break; }   /* anchor must be the lowest cell */
+                    m |= (u128)1 &lt;&lt; j;
+                }
+                if (ok) { tmp[c][nplist[c]].mask = m; tmp[c][nplist[c]].pc = p; tmp[c][nplist[c]].rot = r; nplist[c]++; }
+            }
+        plist[c] = malloc(sizeof(Place) * (nplist[c] + 1));
+        memcpy(plist[c], tmp[c], sizeof(Place) * nplist[c]);
+    }
+}
+
+/* -------------------------------------------------------------- bit tools */
+
+static inline int popc(u128 x) { return __builtin_popcountll((uint64_t)x) + __builtin_popcountll((uint64_t)(x &gt;&gt; 64)); }
+static inline int lowest(u128 x) {
+    uint64_t lo = (uint64_t)x;
+    return lo ? __builtin_ctzll(lo) : 64 + __builtin_ctzll((uint64_t)(x &gt;&gt; 64));
+}
+static inline u128 grow(u128 r) {
+    return r | ((r &amp; notX4) &lt;&lt; 1) | ((r &amp; notX0) &gt;&gt; 1) | ((r &amp; notY4) &lt;&lt; 5) | ((r &amp; notY0) &gt;&gt; 5)
+             | ((r &lt;&lt; 25) &amp; ALL) | (r &gt;&gt; 25);
+}
+/* After placing m: every empty pocket touching the new piece must hold a multiple of 5 cells. */
+static inline int pockets_ok(u128 occ, u128 m) {
+    u128 empty = ALL &amp; ~occ;
+    u128 seeds = grow(m) &amp; empty;
+    while (seeds) {
+        u128 r = (u128)1 &lt;&lt; lowest(seeds), prev;
+        do { prev = r; r = grow(r) &amp; empty; } while (r != prev);
+        if (popc(r) % 5) return 0;
+        seeds &amp;= ~r;
+    }
+    return 1;
+}
+
+/* ---------------------------------------------------------------- search */
+
+static uint64_t count_from(u128 occ, uint32_t used) {
+    if (used == FULL) return 1;
+    int c = lowest(~occ &amp; ALL);
+    uint64_t n = 0;
+    const Place *L = plist[c];
+    for (int i = 0, e = nplist[c]; i &lt; e; i++) {
+        if (used &gt;&gt; L[i].pc &amp; 1) continue;
+        if (L[i].mask &amp; occ) continue;
+        u128 o2 = occ | L[i].mask;
+        if (!pockets_ok(o2, L[i].mask)) continue;
+        n += count_from(o2, used | 1u &lt;&lt; L[i].pc);
+    }
+    return n;
+}
+
+/* apply a list of (piece,rot) choices in fill order; returns 0 if illegal */
+static int apply(const int (*seq)[2], int k, u128 *occ, uint32_t *used) {
+    *occ = 0; *used = 0;
+    for (int j = 0; j &lt; k; j++) {
+        int c = lowest(~*occ &amp; ALL), found = 0;
+        for (int i = 0; i &lt; nplist[c]; i++)
+            if (plist[c][i].pc == seq[j][0] &amp;&amp; plist[c][i].rot == seq[j][1]) {
+                if ((plist[c][i].mask &amp; *occ) || (*used &gt;&gt; seq[j][0] &amp; 1)) return 0;
+                *occ |= plist[c][i].mask; *used |= 1u &lt;&lt; seq[j][0]; found = 1; break;
+            }
+        if (!found) return 0;
+    }
+    return 1;
+}
+
+static void print_solution(const int (*seq)[2], long long num) {
+    u128 occ = 0; int grid[NCELL];
+    for (int j = 0; j &lt; NPC; j++) {
+        int c = lowest(~occ &amp; ALL);
+        for (int i = 0; i &lt; nplist[c]; i++)
+            if (plist[c][i].pc == seq[j][0] &amp;&amp; plist[c][i].rot == seq[j][1]) {
+                for (int b = 0; b &lt; NCELL; b++) if (plist[c][i].mask &gt;&gt; b &amp; 1) grid[b] = seq[j][0] + 1;
+                occ |= plist[c][i].mask; break;
+            }
+    }
+    if (num &gt;= 0) printf(&quot;Solution # = %lld\n&quot;, num);
+    for (int j = 0; j &lt; NPC; j++) printf(&quot;%3d&quot;, seq[j][0] + 1); printf(&quot;\n&quot;);
+    for (int j = 0; j &lt; NPC; j++) printf(&quot;%3d&quot;, seq[j][1] + 1); printf(&quot;\n\n&quot;);
+    for (int y = 0; y &lt; 5; y++) {                 /* same layout as cubdisp: z blocks side by side */
+        for (int z = 0; z &lt; 5; z++) {
+            for (int x = 0; x &lt; 5; x++) printf(&quot;%3d&quot;, grid[z * 25 + y * 5 + x]);
+            printf(z &lt; 4 ? &quot; |&quot; : &quot;\n&quot;);
+        }
+    }
+    printf(&quot;\n&quot;);
+}
+
+/* ------------------------------------------------------------ randomness */
+
+static inline uint64_t rng(uint64_t *s) { uint64_t x = *s; x ^= x &lt;&lt; 13; x ^= x &gt;&gt; 7; x ^= x &lt;&lt; 17; return *s = x; }
+
+/* ---------------------------------------------------------- answer files */
+
+typedef struct { int n; int (*seq)[25][2]; } AnsFile;
+
+static int read_ans(const char *fn, AnsFile *a) {
+    FILE *f = fopen(fn, &quot;rb&quot;);
+    if (!f) { fprintf(stderr, &quot;cannot open %s\n&quot;, fn); return 0; }
+    fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET);
+    int16_t base[240][16], r[16];
+    if (fread(base, 32, 240, f) != 240) return 0;
+    a-&gt;n = (int)((len - 240 * 32) / 32);
+    a-&gt;seq = malloc(sizeof(*a-&gt;seq) * a-&gt;n);
+    for (int s = 0; s &lt; a-&gt;n; s++) {
+        if (fread(r, 32, 1, f) != 1) return 0;
+        int16_t *b = base[r[0] - 1];
+        for (int k = 0; k &lt; 10; k++) { a-&gt;seq[s][k][0] = (uint16_t)b[6 + k] &gt;&gt; 8; a-&gt;seq[s][k][1] = b[6 + k] &amp; 255; }
+        for (int k = 0; k &lt; 15; k++) { a-&gt;seq[s][10 + k][0] = (uint16_t)r[1 + k] &gt;&gt; 8; a-&gt;seq[s][10 + k][1] = r[1 + k] &amp; 255; }
+    }
+    fclose(f);
+    return 1;
+}
+
+/* Find the next solution after `cur` in the original program&#x27;s order. Returns 0 if none. */
+static int next_after(int (*cur)[2], int depth, u128 occ, uint32_t used, int (*out)[2], int strict) {
+    if (depth == NPC) return !strict;               /* reached a full solution that is not `cur` itself */
+    int c = lowest(~occ &amp; ALL);
+    const Place *L = plist[c];
+    for (int i = 0; i &lt; nplist[c]; i++) {
+        int pc = L[i].pc, rot = L[i].rot;
+        int st = strict;
+        if (strict) {                                   /* still on cur&#x27;s path: skip earlier choices */
+            if (pc &lt; cur[depth][0] || (pc == cur[depth][0] &amp;&amp; rot &lt; cur[depth][1])) continue;
+            if (!(pc == cur[depth][0] &amp;&amp; rot == cur[depth][1])) st = 0;
+        }
+        if ((used &gt;&gt; pc &amp; 1) || (L[i].mask &amp; occ)) continue;
+        u128 o2 = occ | L[i].mask;
+        if (!pockets_ok(o2, L[i].mask)) continue;
+        out[depth][0] = pc; out[depth][1] = rot;
+        if (next_after(cur, depth + 1, o2, used | 1u &lt;&lt; pc, out, st)) return 1;
+    }
+    return 0;
+}
+
+/* --------------------------------------------------------------- estimate */
+/*
+ * Population (&quot;go with the winners&quot;) estimator.
+ * One run: start with the empty cube. At each of the 25 steps, extend every partial fill in
+ * the population by every legal next piece. If there are more than P children, keep P of them
+ * chosen at random (without replacement) and multiply the weight by children/P. Dead ends simply
+ * have no children, so they vanish instead of wasting samples. The weight times the number of
+ * complete fills at the last step is an unbiased estimate of the total. Many independent runs
+ * give the mean and an honest error bar.
+ */
+typedef struct { u128 occ; uint32_t used; int8_t corner; } St;
+typedef struct { u128 occ; uint32_t used; } Node;      /* used by count&#x27;s job splitter */
+static Node *front; static long nfront, capfront;
+static void enum_front(u128 occ, uint32_t used, int d, int D0) {
+    if (d == D0) {
+        if (nfront == capfront) { capfront = capfront ? capfront * 2 : 1 &lt;&lt; 16; front = realloc(front, sizeof(Node) * capfront); }
+        front[nfront].occ = occ; front[nfront].used = used; nfront++; return;
+    }
+    int c = lowest(~occ &amp; ALL);
+    for (int i = 0; i &lt; nplist[c]; i++) {
+        const Place *P = &amp;plist[c][i];
+        if ((used &gt;&gt; P-&gt;pc &amp; 1) || (P-&gt;mask &amp; occ)) continue;
+        u128 o2 = occ | P-&gt;mask;
+        if (!pockets_ok(o2, P-&gt;mask)) continue;
+        enum_front(o2, used | 1u &lt;&lt; P-&gt;pc, d + 1, D0);
+    }
+}
+
+static double pop_run(int P, uint64_t *rs, St *cur, St *nxt, St *kids, double *perset) {
+    int n = 1; cur[0].occ = 0; cur[0].used = 0; cur[0].corner = -1;
+    double w = 1;
+    for (int d = 0; d &lt; NPC; d++) {
+        long M = 0;
+        for (int i = 0; i &lt; n; i++) {
+            u128 occ = cur[i].occ; uint32_t used = cur[i].used;
+            int c = lowest(~occ &amp; ALL); const Place *L = plist[c];
+            for (int j = 0; j &lt; nplist[c]; j++) {
+                if ((used &gt;&gt; L[j].pc &amp; 1) || (L[j].mask &amp; occ)) continue;
+                u128 o2 = occ | L[j].mask;
+                if (!pockets_ok(o2, L[j].mask)) continue;
+                if (d == NPC - 1) { perset[cur[i].corner] += w; M++; continue; }
+                kids[M].occ = o2; kids[M].used = used | 1u &lt;&lt; L[j].pc;
+                kids[M].corner = d == 0 ? L[j].pc : cur[i].corner; M++;
+            }
+        }
+        if (d == NPC - 1) return w * M;
+        if (M == 0) return 0;
+        if (M &lt;= P) { memcpy(nxt, kids, sizeof(St) * M); n = (int)M; }
+        else {
+            for (int i = 0; i &lt; P; i++) { long j = i + (long)(rng(rs) % (uint64_t)(M - i)); St t = kids[i]; kids[i] = kids[j]; kids[j] = t; nxt[i] = kids[i]; }
+            w *= (double)M / P; n = P;
+        }
+        St *t = cur; cur = nxt; nxt = t;
+    }
+    return 0;
+}
+
+static void estimate(double minutes, int P) {
+    int T = omp_get_max_threads();
+    printf(&quot;Population estimator: population %d per run, %d threads, %.0f minutes\n\n&quot;, P, T, minutes);
+    double S = 0, S2 = 0, setS[NPC] = {0}; long N = 0;
+    double t0 = omp_get_wtime(), next_report = t0 + 300;
+    #pragma omp parallel
+    {
+        uint64_t rs = 0x9E3779B97F4A7C15ull * (omp_get_thread_num() + 7) ^ (uint64_t)time(NULL) * 2654435761u;
+        if (!rs) rs = 1;
+        long kcap = (long)P * 300 + 1000;
+        St *cur = malloc(sizeof(St) * P), *nxt = malloc(sizeof(St) * P), *kids = malloc(sizeof(St) * kcap);
+        while (omp_get_wtime() - t0 &lt; minutes * 60) {
+            double ps[NPC] = {0};
+            double v = pop_run(P, &amp;rs, cur, nxt, kids, ps);
+            #pragma omp critical
+            {
+                S += v; S2 += v * v; N++;
+                for (int p = 0; p &lt; NPC; p++) setS[p] += ps[p];
+                if (omp_get_wtime() &gt; next_report &amp;&amp; N &gt; 1) {
+                    next_report += 300;
+                    double m = S / N, se = sqrt(fmax(S2 / N - m * m, 0) / (N - 1));
+                    printf(&quot;  %5.1f min: %ld runs, estimate %.4e +/- %.1f%%\n&quot;, (omp_get_wtime() - t0) / 60, N, m, 100 * se / m);
+                    fflush(stdout);
+                }
+            }
+        }
+        free(cur); free(nxt); free(kids);
+    }
+    double m = S / N, se = sqrt(fmax(S2 / N - m * m, 0) / (N - 1));
+    printf(&quot;\nIndependent runs: %ld\n&quot;, N);
+    printf(&quot;Estimated total solutions (every orientation of the cube counted): %.4e  +/- %.1f%% (1 std. error)\n&quot;, m, 100 * se / m);
+    printf(&quot;95%% range: %.3e to %.3e\n&quot;, m - 1.96 * se, m + 1.96 * se);
+    printf(&quot;Physically different solutions (divided by the 24 ways to turn the cube): about %.3e\n\n&quot;, m / 24);
+    printf(&quot;Per answer set (which piece fills the starting corner):\n&quot;);
+    for (int p = 0; p &lt; NPC; p++) if (setS[p] &gt; 0) printf(&quot;  set %c (piece %2d): %.3e  (%.1f%%)\n&quot;, &#x27;A&#x27; + p, p + 1, setS[p] / N, 100 * setS[p] / N / m);
+}
+
+/* randomized depth-first search used by `find` */
+static int rand_dfs(u128 occ, uint32_t used, int d, int (*seq)[2], long *nodes, long budget, uint64_t *rs) {
+    if (d == NPC) return 1;
+    if (++*nodes &gt; budget) return 0;
+    int c = lowest(~occ &amp; ALL), idx[600], k = 0;
+    for (int i = 0; i &lt; nplist[c]; i++) {
+        const Place *P = &amp;plist[c][i];
+        if ((used &gt;&gt; P-&gt;pc &amp; 1) || (P-&gt;mask &amp; occ) || !pockets_ok(occ | P-&gt;mask, P-&gt;mask)) continue;
+        idx[k++] = i;
+    }
+    for (int i = k - 1; i &gt; 0; i--) { int j = (int)(rng(rs) % (uint64_t)(i + 1)), t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+    for (int i = 0; i &lt; k &amp;&amp; *nodes &lt;= budget; i++) {
+        const Place *P = &amp;plist[c][idx[i]];
+        seq[d][0] = P-&gt;pc; seq[d][1] = P-&gt;rot;
+        if (rand_dfs(occ | P-&gt;mask, used | 1u &lt;&lt; P-&gt;pc, d + 1, seq, nodes, budget, rs)) return 1;
+    }
+    return 0;
+}
+
+/* ------------------------------------------------------------------- main */
+
+static int parse_prefix(const char *s, int (*seq)[2]) {
+    int k = 0; const char *p = s;
+    while (*p &amp;&amp; k &lt; NPC) {
+        int a, b, n;
+        if (sscanf(p, &quot;%d:%d%n&quot;, &amp;a, &amp;b, &amp;n) != 2) break;
+        seq[k][0] = a - 1; seq[k][1] = b - 1; k++; p += n; if (*p == &#x27;,&#x27;) p++;
+    }
+    return k;
+}
+
+int main(int argc, char **argv) {
+    if (argc &lt; 2) {
+        fprintf(stderr, &quot;usage: cubesolver verify | decode F.ANS FIRST [N] | find N [SEED] | count PREFIX |\n&quot;
+                        &quot;       count-rst F.RST K | next F.ANS FIRST | estimate MINUTES [POP]\n&quot;);
+        return 1;
+    }
+    const char *inp = getenv(&quot;CUBPUZC&quot;) ? getenv(&quot;CUBPUZC&quot;) : &quot;CUBPUZC.INP&quot;;
+    if (!load_inp(inp)) return 1;
+    build();
+    const char *cmd = argv[1];
+
+    if (!strcmp(cmd, &quot;verify&quot;)) {
+        printf(&quot;Rotations per piece:&quot;); for (int p = 0; p &lt; NPC; p++) printf(&quot; %d&quot;, nrot[p]); printf(&quot;\n&quot;);
+        long tot = 0; for (int c = 0; c &lt; NCELL; c++) tot += nplist[c];
+        printf(&quot;Total placements in the cube: %ld\n&quot;, tot);
+        printf(&quot;Pieces that can sit in the first corner:&quot;);
+        int seen[NPC] = {0}; for (int i = 0; i &lt; nplist[0]; i++) seen[plist[0][i].pc] = 1;
+        for (int p = 0; p &lt; NPC; p++) if (seen[p]) printf(&quot; %c&quot;, &#x27;A&#x27; + p); printf(&quot;\n&quot;);
+        return 0;
+    }
+    if (!strcmp(cmd, &quot;decode&quot;) &amp;&amp; argc &gt;= 4) {
+        AnsFile a; if (!read_ans(argv[2], &amp;a)) return 1;
+        long long first = atoll(argv[3]); int show = argc &gt; 4 ? atoi(argv[4]) : 1, bad = 0;
+        for (int s = 0; s &lt; a.n; s++) {
+            u128 occ; uint32_t used;
+            if (!apply((const int (*)[2])a.seq[s], NPC, &amp;occ, &amp;used) || used != FULL) bad++;
+            if (s &lt; show) print_solution((const int (*)[2])a.seq[s], first + s);
+        }
+        printf(&quot;%s: %d solutions (#%lld to #%lld), %d invalid\n&quot;, argv[2], a.n, first, first + a.n - 1, bad);
+        return 0;
+    }
+    if (!strcmp(cmd, &quot;next&quot;) &amp;&amp; argc &gt;= 4) {
+        AnsFile a; if (!read_ans(argv[2], &amp;a)) return 1;
+        int ok = 0;
+        for (int s = 0; s + 1 &lt; a.n; s++) {
+            int out[NPC][2];
+            if (next_after(a.seq[s], 0, 0, 0, out, 1) &amp;&amp; !memcmp(out, a.seq[s + 1], sizeof out)) ok++;
+            else { printf(&quot;MISMATCH after solution %lld\n&quot;, atoll(argv[3]) + s); break; }
+        }
+        printf(&quot;%d of %d consecutive solutions reproduced exactly in the original program&#x27;s order\n&quot;, ok, a.n - 1);
+        return 0;
+    }
+    if (!strcmp(cmd, &quot;find&quot;) &amp;&amp; argc &gt;= 3) {
+        /* randomized backtracking: shuffled piece order, restart after 10,000 steps */
+        int n = atoi(argv[2]); uint64_t rs = argc &gt; 3 ? strtoull(argv[3], 0, 10) : (uint64_t)time(NULL) * 2654435761u;
+        if (!rs) rs = 1;
+        for (int found = 0; found &lt; n;) {
+            int seq[NPC][2]; long nodes = 0;
+            if (rand_dfs(0, 0, 0, seq, &amp;nodes, 10000, &amp;rs)) { print_solution((const int (*)[2])seq, -1); found++; }
+        }
+        return 0;
+    }
+    if ((!strcmp(cmd, &quot;count&quot;) &amp;&amp; argc &gt;= 3) || (!strcmp(cmd, &quot;count-rst&quot;) &amp;&amp; argc &gt;= 4)) {
+        int seq[NPC][2], k;
+        if (!strcmp(cmd, &quot;count&quot;)) k = parse_prefix(argv[2], seq);
+        else {
+            FILE *f = fopen(argv[2], &quot;r&quot;); char line[256]; if (!f) { perror(argv[2]); return 1; }
+            if (!fgets(line, sizeof line, f) || !fgets(line, sizeof line, f)) return 1;
+            for (int j = 0; j &lt; NPC; j++) { int a, b, c; if (fscanf(f, &quot;%d %d %d&quot;, &amp;a, &amp;b, &amp;c) != 3) return 1; seq[j][0] = a - 1; seq[j][1] = b - 1; }
+            fclose(f); k = atoi(argv[3]);
+        }
+        u128 occ; uint32_t used;
+        if (!apply((const int (*)[2])seq, k, &amp;occ, &amp;used)) { fprintf(stderr, &quot;prefix is not a legal position\n&quot;); return 1; }
+        printf(&quot;Prefix (%d pieces):&quot;, k); for (int j = 0; j &lt; k; j++) printf(&quot; %d:%d&quot;, seq[j][0] + 1, seq[j][1] + 1); printf(&quot;\n&quot;);
+        /* split into parallel jobs a few levels down */
+        front = NULL; nfront = capfront = 0;
+        int split = NPC - k &gt; 12 ? 3 : (NPC - k &gt; 8 ? 2 : 0);
+        enum_front(occ, used, 0, split);
+        double t0 = omp_get_wtime(); uint64_t total = 0; long done = 0;
+        #pragma omp parallel for schedule(dynamic, 1) reduction(+:total)
+        for (long j = 0; j &lt; nfront; j++) {
+            total += count_from(front[j].occ, front[j].used);
+            #pragma omp atomic
+            done++;
+        }
+        printf(&quot;Exact number of solutions: %llu   (%.1f s, %d threads)\n&quot;, (unsigned long long)total, omp_get_wtime() - t0, omp_get_max_threads());
+        return 0;
+    }
+    if (!strcmp(cmd, &quot;estimate&quot;) &amp;&amp; argc &gt;= 3) {
+        estimate(atof(argv[2]), argc &gt; 3 ? atoi(argv[3]) : 100000);
+        return 0;
+    }
+    fprintf(stderr, &quot;unknown command or missing arguments\n&quot;);
+    return 1;
+}
+</pre>
+<p><a href="walkthrough.html">How it works</a> · <a href="results.html">Results</a> · <a href="./">3D viewer</a></p>
+</div></div>
+<script>
+document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById('src').textContent);document.getElementById('copied').textContent='Copied';}catch{document.getElementById('copied').textContent='Select the code and copy it instead';}};
+</script>
+
+</body>
+</html>
